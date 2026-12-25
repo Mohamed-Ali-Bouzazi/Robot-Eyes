@@ -2,7 +2,7 @@
 
 Animated robot eyes on a 1.3" OLED, running on a classic ESP32 dev board.
 
-This is an ESP32 port of the [Robot Eyes Keychain guide by varcar](https://varcar.github.io/roboeyes-keychian-buddy/), which was made for the Seeed XIAO ESP32-C3. Eye animations come from the [FluxGarage RoboEyes](https://github.com/FluxGarage/RoboEyes) library.
+My build of a pocket-sized robot face, adapted for the classic ESP32, with an extra twist: pressing RST/EN shows a new face on each restart.
 
 ## Features
 
