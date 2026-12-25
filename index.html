@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Eyes Keychain (ESP32)</title>
+<style>
+:root{--bg:#070a12;--card:#0f1524;--line:#222c45;--text:#eef2fa;--muted:#97a3bd;--cy:#6ee7f9;--yl:#ffd23f}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,sans-serif;background-image:radial-gradient(#1a2440 1px,transparent 1px);background-size:22px 22px}
+.wrap{max-width:1040px;margin:auto;padding:0 18px}
+nav{position:sticky;top:0;z-index:5;background:#070a12e6;border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:18px;align-items:center;height:54px;overflow-x:auto;white-space:nowrap}
+nav b{margin-right:auto;font-family:ui-monospace,monospace;color:var(--cy)}nav a{color:var(--muted);text-decoration:none}nav a:hover{color:var(--text)}
+header{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;padding-top:56px;padding-bottom:40px}
+h1{font-size:clamp(2.3rem,6vw,4rem);line-height:1.05;margin:0 0 14px}h1 span{color:var(--cy)}
+h2{font-size:1.8rem;margin:64px 0 14px;scroll-margin-top:70px}
+.lead{color:var(--muted);font-size:1.15rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:.85rem;background:var(--card)}
+.fob{text-align:center}
+.ring{width:66px;height:66px;border:7px solid #aab4c8;border-radius:50%;margin:0 auto -14px}
+.case{background:linear-gradient(145deg,#2a3453,#121829);border:1px solid #3a476b;border-radius:30px;padding:22px;box-shadow:0 30px 80px #6ee7f930}
+canvas{display:block;width:100%;aspect-ratio:2;background:#000;border-radius:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+button{font:600 .9rem system-ui,sans-serif;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+button:hover,button.on{border-color:var(--cy);color:var(--cy)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card b{display:block;color:var(--yl)}.card small{color:var(--muted)}
+.scroll{overflow-x:auto}.scroll svg{display:block;width:100%;min-width:560px;height:auto}
+.wire{transition:opacity .2s}svg.focus .wire:not(.hi){opacity:.15}
+ol.steps{list-style:none;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px 14px 66px;margin:10px 0}
+ol.steps li:before{content:counter(s);position:absolute;left:18px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--cy);color:#06222a;font-weight:800;text-align:center;line-height:32px}
+.codebox{background:#04060c;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-family:ui-monospace,monospace;font-size:.85rem}
+pre{margin:0;padding:16px;max-height:520px;overflow:auto;font-size:13px;line-height:1.55}
+pre i{font-style:normal}i.c{color:#6b7894}i.s{color:#9ee493}i.p{color:#ff8fab}i.k{color:var(--cy)}i.n{color:var(--yl)}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:8px 0}summary{cursor:pointer;font-weight:600}
+footer{margin-top:64px;padding:24px 0 40px;border-top:1px solid var(--line);color:var(--muted)}a{color:var(--cy)}
+@media(max-width:720px){header{grid-template-columns:1fr;padding-top:30px}}
+</style></head><body>
+<nav><div class="wrap"><b>[• •] robo-eyes</b><a href="#parts">Parts</a><a href="#wiring">Wiring</a><a href="#build">Build</a><a href="#code">Code</a><a href="#help">Help</a></div></nav>
+<header class="wrap">
+<div><h1>A keychain that <span>looks back</span></h1>
+<p class="lead">Animated robot eyes on an ESP32 and a 1.3" OLED. They blink, wander and change mood when you press a button.</p>
+<div class="chips"><span>4 wires</span><span>No extra buttons</span><span>4 moods + idle</span></div></div>
+<div class="fob"><div class="ring"></div><div class="case"><canvas id="scr" width="512" height="256" aria-label="Preview of the robot eyes"></canvas></div>
+<div class="btns"><button data-f="happy">Happy</button><button data-f="curious">Curious</button><button data-f="annoyed">Annoyed</button><button data-f="sad">Sad</button><button id="boot">Press BOOT</button></div>
+<small class="lead">Simplified browser preview</small></div>
+</header>
+<main class="wrap">
+<h2 id="parts">Parts</h2>
+<div class="grid">
+<div class="card"><b>ESP32 dev board</b><small>ESP32-WROOM-32, with BOOT and EN buttons</small></div>
+<div class="card"><b>1.3" OLED</b><small>SH1106, I2C, 128×64, four pins</small></div>
+<div class="card"><b>4 jumper wires</b><small>Or thin wire to solder for the keychain</small></div>
+<div class="card"><b>USB data cable</b><small>For power and uploading</small></div>
+</div>
+<h2 id="wiring">Wiring diagram</h2>
+<p class="lead">Unplug the USB cable first. Tap a wire to highlight it.</p>
+<div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 370" font-family="ui-monospace,Menlo,Consolas,monospace" role="img" aria-label="Wiring: VCC to 3V3, GND to GND, SCL to GPIO22, SDA to GPIO21"><rect width="760" height="370" rx="18" fill="#0d1220"/><rect x="30" y="50" width="220" height="270" rx="14" fill="#152038" stroke="#33456e" stroke-width="2"/><rect x="48" y="112" width="132" height="90" rx="4" fill="#000"/><rect x="70" y="135" width="36" height="40" rx="9" fill="#bff4ff"/><rect x="122" y="135" width="36" height="40" rx="9" fill="#bff4ff"/><text x="140" y="82" text-anchor="middle" fill="#e8ecf4" font-size="16" font-weight="700">1.3" OLED</text><text x="140" y="300" text-anchor="middle" fill="#8b95a7" font-size="13">SH1106 · I2C</text><rect x="510" y="30" width="220" height="310" rx="14" fill="#14171d" stroke="#e8b923" stroke-width="3"/><rect x="580" y="48" width="126" height="92" rx="5" fill="#8d96a5"/><text x="643" y="92" text-anchor="middle" fill="#11151c" font-size="14" font-weight="700">ESP32</text><text x="643" y="112" text-anchor="middle" fill="#11151c" font-size="12">WROOM-32</text><rect x="592" y="314" width="56" height="26" rx="4" fill="#aab2bf"/><text x="620" y="332" text-anchor="middle" font-size="12" fill="#11151c">USB</text><rect x="545" y="284" width="34" height="24" rx="4" fill="#cfd5df"/><circle cx="562" cy="296" r="7" fill="#20242c"/><text x="562" y="279" text-anchor="middle" fill="#e8ecf4" font-size="12">EN</text><rect x="665" y="284" width="34" height="24" rx="4" fill="#cfd5df"/><circle cx="682" cy="296" r="7" fill="#20242c"/><text x="682" y="279" text-anchor="middle" fill="#e8ecf4" font-size="12">BOOT</text><g class="wire" data-w="vcc"><path d="M236 120 H524" stroke="#ff5c6c" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="236" cy="120" r="8" fill="#e8b923"/><circle cx="524" cy="120" r="8" fill="#e8b923"/><text x="224" y="125" text-anchor="end" fill="#ff5c6c" font-size="14" font-weight="700">VCC</text><text x="540" y="125" fill="#ff5c6c" font-size="14" font-weight="700">3V3</text></g><g class="wire" data-w="gnd"><path d="M236 165 H524" stroke="#8b95a7" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="236" cy="165" r="8" fill="#e8b923"/><circle cx="524" cy="165" r="8" fill="#e8b923"/><text x="224" y="170" text-anchor="end" fill="#8b95a7" font-size="14" font-weight="700">GND</text><text x="540" y="170" fill="#8b95a7" font-size="14" font-weight="700">GND</text></g><g class="wire" data-w="scl"><path d="M236 210 H524" stroke="#ffd23f" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="236" cy="210" r="8" fill="#e8b923"/><circle cx="524" cy="210" r="8" fill="#e8b923"/><text x="224" y="215" text-anchor="end" fill="#ffd23f" font-size="14" font-weight="700">SCL</text><text x="540" y="215" fill="#ffd23f" font-size="14" font-weight="700">GPIO22</text></g><g class="wire" data-w="sda"><path d="M236 255 H524" stroke="#4cc9f0" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="236" cy="255" r="8" fill="#e8b923"/><circle cx="524" cy="255" r="8" fill="#e8b923"/><text x="224" y="260" text-anchor="end" fill="#4cc9f0" font-size="14" font-weight="700">SDA</text><text x="540" y="260" fill="#4cc9f0" font-size="14" font-weight="700">GPIO21</text></g><text x="380" y="360" text-anchor="middle" fill="#8b95a7" font-size="12">Match the printed labels. Pin order differs between boards.</text></svg></div>
+<div class="btns"><button data-w="vcc">VCC → 3V3</button><button data-w="gnd">GND → GND</button><button data-w="scl">SCL → GPIO22</button><button data-w="sda">SDA → GPIO21</button></div>
+<h2 id="build">Build it</h2>
+<ol class="steps">
+<li><b>Add ESP32 support.</b> In the Arduino IDE Boards Manager, install <b>esp32</b> by Espressif.</li>
+<li><b>Install libraries:</b> Adafruit GFX Library, Adafruit SH110X, Adafruit BusIO and FluxGarage RoboEyes.</li>
+<li><b>Pick the board:</b> ESP32 Dev Module, then your port.</li>
+<li><b>Upload</b> the code below. If it stays on "Connecting...", hold BOOT until the upload starts.</li>
+<li><b>Play.</b> BOOT changes the face. EN (RST) restarts and shows the next one.</li>
+</ol>
+<h2 id="code">Code</h2>
+<div class="codebox"><div class="bar"><span>robot_eyes_esp32.ino</span><button id="copy">Copy code</button></div><pre><code id="src"><i class="c">/*
+  Robot Eyes Keychain Companion - classic ESP32 (WROOM-32 dev board) + 1.3" SH1106 OLED
+  -------------------------------------------------------------------------
+  - Uses FluxGarage_RoboEyes library for smooth autonomous eye movements.
+  - Native 1.3" SH1106 support via Adafruit_SH110X template.
+  - Onboard BOOT Button (GPIO0) cycles expressions and triggers laugh animations.
+  - Every emotion plays for EMOTION_HOLD_MS (2.5 s), then returns to idle.
+  - No servos or external wiring needed.
+
+  Wiring:
+    OLED VCC -&gt; 3V3       OLED SDA -&gt; GPIO21
+    OLED GND -&gt; GND       OLED SCL -&gt; GPIO22
+    Trigger  -&gt; Onboard BOOT Button (GPIO0)
+*/</i>
+
+<i class="p">#include</i> &lt;Wire.h&gt;
+<i class="p">#include</i> &lt;Preferences.h&gt;
+<i class="p">#include</i> &lt;Adafruit_GFX.h&gt;
+<i class="p">#include</i> &lt;Adafruit_SH110X.h&gt;
+<i class="p">#include</i> &lt;FluxGarage_RoboEyes.h&gt;
+
+<i class="c">// ===================== PINS (classic ESP32) =====================</i>
+<i class="p">#define</i> OLED_SDA          <i class="n">21</i>  <i class="c">// GPIO21</i>
+<i class="p">#define</i> OLED_SCL          <i class="n">22</i>  <i class="c">// GPIO22</i>
+<i class="p">#define</i> BUTTON_PIN        <i class="n">0</i>   <i class="c">// Onboard BOOT Button (GPIO0)</i>
+
+<i class="c">// ===================== DISPLAY =====================</i>
+<i class="p">#define</i> SCREEN_WIDTH      <i class="n">128</i>
+<i class="p">#define</i> SCREEN_HEIGHT     <i class="n">64</i>
+<i class="p">#define</i> OLED_RESET        -<i class="n">1</i>
+<i class="p">#define</i> I2C_ADDRESS       <i class="n">0x3C</i>  <i class="c">// Default for 1.3" SH1106</i>
+
+<i class="c">// ===================== TIMING =====================</i>
+<i class="p">#define</i> EMOTION_HOLD_MS   <i class="n">2500</i>  <i class="c">// how long each emotion plays before returning to idle</i>
+
+Adafruit_SH1106G display = Adafruit_SH1106G(SCREEN_WIDTH, SCREEN_HEIGHT, &amp;Wire, OLED_RESET);
+RoboEyes&lt;Adafruit_SH1106G&gt; roboEyes(display);
+
+<i class="c">// ===================== EMOTIONS =====================</i>
+<i class="k">enum</i> Emotion {
+  EMO_IDLE,
+  EMO_HAPPY,
+  EMO_CURIOUS,
+  EMO_ANNOYED,
+  EMO_SAD
+};
+
+Emotion currentEmotion = EMO_IDLE;
+<i class="k">unsigned</i> <i class="k">long</i> emotionStartTime = <i class="n">0</i>;
+
+<i class="c">// Button cycle order (independent of the auto-return timeout)</i>
+<i class="k">const</i> Emotion emotionCycle[] = { EMO_HAPPY, EMO_CURIOUS, EMO_ANNOYED, EMO_SAD };
+<i class="k">const</i> <i class="k">uint8_t</i> CYCLE_LEN = <i class="k">sizeof</i>(emotionCycle) / <i class="k">sizeof</i>(emotionCycle[<i class="n">0</i>]);
+<i class="k">uint8_t</i> cycleIdx = <i class="n">0</i>;
+
+<i class="c">// Button State</i>
+<i class="k">unsigned</i> <i class="k">long</i> lastButtonPress = <i class="n">0</i>;
+<i class="k">bool</i> lastButtonState = HIGH;
+
+<i class="c">// ===================== EMOTION SYSTEM =====================</i>
+<i class="k">void</i> setEmotion(Emotion e) {
+  currentEmotion = e;
+  emotionStartTime = millis();
+
+  <i class="c">// Clear anything a previous emotion may have left on</i>
+  roboEyes.setHFlicker(OFF, <i class="n">0</i>);
+
+  <i class="k">switch</i> (e) {
+    <i class="k">case</i> EMO_IDLE:
+      roboEyes.setMood(DEFAULT);
+      roboEyes.setPosition(DEFAULT);
+      roboEyes.setIdleMode(ON, <i class="n">2</i>, <i class="n">2</i>);
+      roboEyes.setCuriosity(ON);
+      <i class="k">break</i>;
+
+    <i class="k">case</i> EMO_HAPPY:
+      roboEyes.setMood(HAPPY);
+      roboEyes.setIdleMode(OFF, <i class="n">0</i>, <i class="n">0</i>);
+      roboEyes.anim_laugh();
+      <i class="k">break</i>;
+
+    <i class="k">case</i> EMO_CURIOUS:
+      roboEyes.setMood(DEFAULT);
+      roboEyes.setCuriosity(ON);
+      roboEyes.setPosition(NE);
+      roboEyes.setIdleMode(OFF, <i class="n">0</i>, <i class="n">0</i>);
+      <i class="k">break</i>;
+
+    <i class="k">case</i> EMO_ANNOYED:
+      roboEyes.setMood(ANGRY);
+      roboEyes.setIdleMode(OFF, <i class="n">0</i>, <i class="n">0</i>);
+      roboEyes.setHFlicker(ON, <i class="n">2</i>);
+      <i class="k">break</i>;
+
+    <i class="k">case</i> EMO_SAD:
+      roboEyes.setMood(TIRED);
+      roboEyes.setIdleMode(OFF, <i class="n">0</i>, <i class="n">0</i>);
+      roboEyes.setPosition(S);
+      <i class="k">break</i>;
+  }
+}
+
+<i class="k">void</i> updateEmotionLogic() {
+  <i class="c">// Auto-return to IDLE after EMOTION_HOLD_MS</i>
+  <i class="k">if</i> (currentEmotion != EMO_IDLE &amp;&amp; millis() - emotionStartTime &gt;= EMOTION_HOLD_MS) {
+    setEmotion(EMO_IDLE);
+  }
+}
+
+<i class="c">// ===================== BUTTON =====================</i>
+<i class="k">void</i> handleButton() {
+  <i class="k">bool</i> state = digitalRead(BUTTON_PIN);
+
+  <i class="c">// Active LOW detection on BOOT button (GPIO0)</i>
+  <i class="k">if</i> (state == LOW &amp;&amp; lastButtonState == HIGH &amp;&amp; (millis() - lastButtonPress &gt; <i class="n">250</i>)) {
+    lastButtonPress = millis();
+
+    <i class="c">// Each press advances to the next emotion, even after returning to idle</i>
+    setEmotion(emotionCycle[cycleIdx]);
+    cycleIdx = (cycleIdx + <i class="n">1</i>) % CYCLE_LEN;
+  }
+  lastButtonState = state;
+}
+
+<i class="c">// ===================== SETUP =====================</i>
+<i class="k">void</i> setup() {
+  Serial.begin(<i class="n">115200</i>);
+
+  <i class="c">// Configure onboard button</i>
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+
+  <i class="c">// I2C bus setup</i>
+  Wire.begin(OLED_SDA, OLED_SCL);
+  Wire.setClock(<i class="n">400000</i>); <i class="c">// 400 kHz fast I2C mode</i>
+
+  <i class="c">// Initialize OLED (SH1106)</i>
+  <i class="k">if</i> (!display.begin(I2C_ADDRESS, <i class="k">true</i>)) {
+    Serial.println(F(<i class="s">"SH1106 not found - check wiring/address (try 0x3D)"</i>));
+    <i class="k">while</i> (<i class="k">true</i>) delay(<i class="n">100</i>);
+  }
+
+  <i class="c">// Initialize RoboEyes</i>
+  roboEyes.begin(SCREEN_WIDTH, SCREEN_HEIGHT, <i class="n">60</i>);
+  roboEyes.setAutoblinker(ON, <i class="n">3</i>, <i class="n">2</i>);
+  roboEyes.setIdleMode(ON, <i class="n">2</i>, <i class="n">2</i>);
+  roboEyes.setMood(DEFAULT);
+  roboEyes.setCuriosity(ON);
+
+  <i class="c">// RST/EN restarts the board, so save which face comes next in flash</i>
+  Preferences prefs;
+  prefs.begin(<i class="s">"eyes"</i>, false);
+  cycleIdx = prefs.getUChar(<i class="s">"next"</i>, <i class="n">0</i>) % CYCLE_LEN;
+  prefs.putUChar(<i class="s">"next"</i>, (cycleIdx + <i class="n">1</i>) % CYCLE_LEN);
+  prefs.end();
+
+  <i class="c">// Show this start's face, then return to idle as usual</i>
+  setEmotion(emotionCycle[cycleIdx]);
+  cycleIdx = (cycleIdx + <i class="n">1</i>) % CYCLE_LEN;
+}
+
+<i class="c">// ===================== MAIN LOOP =====================</i>
+<i class="k">void</i> loop() {
+  roboEyes.update();
+  handleButton();
+  updateEmotionLogic();
+}
+</code></pre></div>
+<h2 id="help">If something goes wrong</h2>
+<details><summary>The screen is black</summary><p>Check all four wires, then open Serial Monitor at 115200 and press EN.</p></details>
+<details><summary>"SH1106 not found"</summary><p>Check SDA and SCL, or change <code>0x3C</code> to <code>0x3D</code>.</p></details>
+<details><summary>"redefinition of ..."</summary><p>The code is in the sketch twice. Keep one copy.</p></details>
+<details><summary>No port appears</summary><p>Use a data cable and install the CP210x or CH340 driver.</p></details>
+<footer>ESP32 port of the <a href="https://varcar.github.io/roboeyes-keychian-buddy/">Robot Eyes Keychain guide by varcar</a>. Animations by <a href="https://github.com/FluxGarage/RoboEyes">FluxGarage RoboEyes</a>.</footer>
+</main>
+<script>
+const $=s=>document.querySelectorAll(s),c=document.getElementById('scr').getContext('2d');
+const T={idle:[0,0,0,0,0],happy:[0,0,1,0,0],curious:[18,-12,0,0,0],annoyed:[0,0,0,1,0],sad:[0,12,0,0,1]};
+const order=['happy','curious','annoyed','sad'];let face='idle',next=0,timer,v=[0,0,0,0,0],look=[0,0],nextLook=0;
+function show(f){face=f;clearTimeout(timer);$('[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===f));if(f!=='idle')timer=setTimeout(()=>show('idle'),2500)}
+$('[data-f]').forEach(b=>b.onclick=()=>show(b.dataset.f));
+document.getElementById('boot').onclick=()=>{show(order[next]);next=(next+1)%4};
+function tri(a,b,d){c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.fill()}
+function draw(t){
+ if(t>nextLook){look=[Math.random()*30-15,Math.random()*16-8];nextLook=t+2000}
+ const g=T[face].slice();if(face==='idle'){g[0]=look[0];g[1]=look[1]}
+ v=v.map((x,i)=>x+(g[i]-x)*.15);
+ const [dx,dy,happy,angry,tired]=v;
+ const jx=face==='annoyed'?(Math.floor(t/60)%2?3:-3):0, jy=face==='happy'?(Math.floor(t/90)%2?4:-4):0;
+ const h=t%3200<120?5:72;
+ c.setTransform(4,0,0,4,0,0);c.clearRect(0,0,128,64);c.setTransform(1,0,0,1,0,0);
+ [128,280].forEach((bx,i)=>{
+  const x=bx+dx*2+jx*2,y=92+dy*2+jy*2+(72-h)/2,w=104;
+  const big=face==='curious'&&i===1?8:0;
+  c.fillStyle='#bff4ff';c.shadowColor='#6ee7f9';c.shadowBlur=18;
+  c.beginPath();c.roundRect(x,y-big,w,h+big*2,Math.min(24,h/2));c.fill();
+  c.shadowBlur=0;c.fillStyle='#000';
+  const inner=i?x:x+w,outer=i?x+w:x,top=y-10;
+  if(angry>.02)tri([outer,top],[inner,top],[inner,top+48*angry]);
+  if(tired>.02)tri([outer,top],[inner,top],[outer,top+48*tired]);
+  if(happy>.02){c.beginPath();c.roundRect(x-4,y+h-42*happy,w+8,60,26);c.fill()}
+ });
+ requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+const svg=document.querySelector('.scroll svg');let sel=null;
+function pick(k){sel=sel===k?null:k;svg.classList.toggle('focus',!!sel);$('.wire').forEach(w=>w.classList.toggle('hi',w.dataset.w===sel));$('button[data-w]').forEach(b=>b.classList.toggle('on',b.dataset.w===sel))}
+$('[data-w]').forEach(e=>e.onclick=()=>pick(e.dataset.w));
+document.getElementById('copy').onclick=async e=>{const el=document.getElementById('src');
+ try{await navigator.clipboard.writeText(el.textContent);e.target.textContent='Copied'}
+ catch{getSelection().selectAllChildren(el);e.target.textContent='Selected, press Ctrl+C'}};
+</script></body></html>
